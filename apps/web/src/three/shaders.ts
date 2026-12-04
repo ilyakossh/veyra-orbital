@@ -58,13 +58,21 @@ float fbm(vec3 p){
 
 export const earthVertex = /* glsl */ `
 varying vec3 vLocal;
+varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-varying vec3 vViewDir;
+varying vec3 vTanU;
+varying vec3 vTanV;
 void main(){
   vLocal = normalize(position);
   vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  vViewDir = normalize(cameraPosition - world.xyz);
+  vWorldPos = world.xyz;
+  mat3 m = mat3(modelMatrix);
+  vWorldNormal = normalize(m * normal);
+  // Local tangent frame on the sphere, for bump mapping the terrain detail.
+  vec3 up = abs(vLocal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 tu = normalize(cross(up, vLocal));
+  vTanU = tu;
+  vTanV = cross(vLocal, tu);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -72,65 +80,120 @@ void main(){
 export const earthFragment = /* glsl */ `
 uniform vec3 uSun;
 uniform float uTime;
+uniform mat4 modelMatrix;
 varying vec3 vLocal;
+varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-varying vec3 vViewDir;
+varying vec3 vTanU;
+varying vec3 vTanV;
 ${noise}
+
+float fbm3(vec3 p){
+  float a=0.5; float f=0.0;
+  for(int i=0;i<3;i++){ f+=a*snoise(p); p=p*2.03+vec3(4.1,1.3,7.7); a*=0.5; }
+  return f;
+}
+
+// Extra octaves above f0, each one faded out as its features shrink below a pixel.
+// Zooming in reveals more detail; zooming out never shimmers.
+float detailNoise(vec3 p, float f0, float px){
+  float sum = 0.0; float a = 0.5; float f = f0;
+  for(int i=0;i<7;i++){
+    float w = 1.0 - smoothstep(0.2, 0.5, f * px);
+    if (w <= 0.0) break;
+    sum += a * w * snoise(p * f + float(i) * 7.31);
+    f *= 2.03; a *= 0.52;
+  }
+  return sum;
+}
+
 void main(){
-  vec3 p = vLocal;
+  vec3 p = normalize(vLocal);
+  // Size of one screen pixel on the unit sphere.
+  float px = max(length(fwidth(vLocal)), 1e-5);
   float lat = abs(p.y);
 
-  float land = fbm(p * 1.6 + vec3(3.1, 0.0, 1.7));
-  float detail = fbm(p * 7.0);
-  float h = land + detail * 0.12;
-  float isLand = smoothstep(0.1, 0.14, h);
-  float ice = smoothstep(0.82, 0.9, lat + detail * 0.06);
+  // Continents: domain-warped fBm gives bays, peninsulas and island chains instead of blobs.
+  vec3 q = p * 1.5 + vec3(3.1, 0.0, 1.7);
+  vec3 warp = vec3(fbm3(q + vec3(0.0, 1.3, 4.7)), fbm3(q + vec3(5.2, 8.1, 2.3)), fbm3(q + vec3(9.4, 3.6, 7.0)));
+  float base = fbm(q + warp * 0.6);
+  float fine = detailNoise(p, 6.0, px);
+  float h = base + fine * 0.11;
+  float coast = max(px * 5.0, 0.003);
+  float isLand = smoothstep(0.05 - coast, 0.05 + coast, h);
+  float elev = smoothstep(0.07, 0.55, h);
 
-  vec3 deep = vec3(0.012, 0.035, 0.085);
-  vec3 shallow = vec3(0.03, 0.11, 0.2);
-  vec3 ocean = mix(deep, shallow, smoothstep(-0.25, 0.06, h));
-  vec3 lowland = vec3(0.09, 0.13, 0.07);
-  vec3 desert = vec3(0.34, 0.27, 0.17);
-  vec3 highland = vec3(0.2, 0.18, 0.15);
-  float arid = smoothstep(0.1, 0.45, fbm(p * 2.3 + 11.0)) * (1.0 - smoothstep(0.35, 0.6, lat));
-  vec3 ground = mix(lowland, desert, arid);
-  ground = mix(ground, highland, smoothstep(0.28, 0.5, h));
+  // Biomes: wet tropics and temperate forest, a dry subtropical belt, rock and snow up high.
+  float belt = smoothstep(0.1, 0.24, lat) * (1.0 - smoothstep(0.4, 0.58, lat));
+  float arid = smoothstep(0.0, 0.42, fbm3(p * 2.3 + 11.0) + fine * 0.5 + belt * 0.25 - 0.18);
+  vec3 forest = vec3(0.04, 0.08, 0.035);
+  vec3 grass = vec3(0.1, 0.12, 0.06);
+  vec3 sand = vec3(0.36, 0.28, 0.17);
+  vec3 rock = vec3(0.16, 0.145, 0.13);
+  vec3 ground = mix(forest, grass, smoothstep(0.15, 0.6, lat + fine * 0.7));
+  ground = mix(ground, sand, arid);
+  ground = mix(ground, rock, smoothstep(0.35, 0.75, elev + fine * 0.3));
+  ground *= 0.82 + 0.36 * clamp(fine + 0.5, 0.0, 1.0);
+  float snow = clamp(smoothstep(0.8, 0.93, lat + fine * 0.18) + smoothstep(1.05, 1.2, elev + lat * 0.4 + fine * 0.15) * isLand, 0.0, 1.0);
+
+  float depth = smoothstep(-0.4, 0.1, h);
+  vec3 ocean = mix(vec3(0.007, 0.026, 0.068), vec3(0.025, 0.1, 0.17), depth * depth);
+  ocean = mix(ocean, vec3(0.045, 0.16, 0.19), smoothstep(-0.01, 0.05, h) * 0.55); // shelf seas
   vec3 surface = mix(ocean, ground, isLand);
-  surface = mix(surface, vec3(0.7, 0.75, 0.8), ice);
+  surface = mix(surface, vec3(0.7, 0.74, 0.79) * (0.82 + 0.3 * clamp(fine + 0.5, 0.0, 1.0)), snow);
 
-  // Clouds drift slowly in their own frame.
+  // Clouds: warped, drifting, with fine wisps that resolve on zoom.
   vec3 cp = p * 2.4 + vec3(uTime * 0.012, 0.0, uTime * 0.006);
-  float clouds = smoothstep(0.18, 0.75, fbm(cp) + 0.3 * fbm(cp * 3.0)) * 0.9;
+  float cw = fbm3(cp * 0.7 + 2.0);
+  float cl = fbm(cp + cw * 0.6) + 0.3 * detailNoise(cp, 3.0, px * 2.4);
+  float clouds = smoothstep(0.14, 0.72, cl) * 0.92;
 
   vec3 n = normalize(vWorldNormal);
-  float sunDot = dot(n, normalize(uSun));
+  vec3 L = normalize(uSun);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float sunDot = dot(n, L);
   float day = smoothstep(-0.12, 0.22, sunDot);
-  float diffuse = clamp(sunDot, 0.0, 1.0);
+
+  // Terrain relief: finite-difference bump from the fine octaves, land only, lit side only.
+  vec3 bn = n;
+  if (isLand > 0.01 && sunDot > 0.0) {
+    float e = px * 1.5;
+    float hu = detailNoise(p + vTanU * e, 6.0, px);
+    float hv = detailNoise(p + vTanV * e, 6.0, px);
+    vec3 g = ((hu - fine) * vTanU + (hv - fine) * vTanV) / e;
+    vec3 nl = normalize(p - g * 0.05 * isLand * (1.0 - snow * 0.3));
+    bn = normalize(mat3(modelMatrix) * nl);
+  }
+  // Relief never lights terrain past the terminator.
+  float diffuse = clamp(dot(bn, L), 0.0, 1.0) * smoothstep(0.0, 0.15, sunDot) + clamp(sunDot, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.15, sunDot));
+  float cloudDiffuse = clamp(sunDot, 0.0, 1.0);
 
   vec3 dayColor = surface * (0.08 + 1.05 * diffuse);
-  dayColor = mix(dayColor, vec3(0.86, 0.88, 0.9) * (0.04 + 0.95 * diffuse), clouds * 0.8);
+  dayColor = mix(dayColor, vec3(0.86, 0.88, 0.9) * (0.04 + 0.95 * cloudDiffuse), clouds * 0.82);
 
   // Ocean glint
-  vec3 r = reflect(-normalize(uSun), n);
-  float spec = pow(max(dot(r, normalize(vViewDir)), 0.0), 40.0) * (1.0 - isLand) * (1.0 - clouds);
+  vec3 r = reflect(-L, n);
+  float spec = pow(max(dot(r, V), 0.0), 48.0) * (1.0 - isLand) * (1.0 - clouds);
   dayColor += vec3(1.0, 0.86, 0.66) * spec * 0.7;
 
-  // City lights on the night side, on land, clustered.
-  // Regions where cities cluster × fine-grained points = towns, not blobs.
-  float region = smoothstep(0.0, 0.4, fbm(p * 5.0 + 4.0));
-  float towns = smoothstep(0.55, 0.85, snoise(p * 90.0)) + 0.35 * smoothstep(0.4, 0.9, snoise(p * 34.0));
-  float cityMask = region * towns * isLand * (1.0 - ice) * (1.0 - arid * 0.7);
+  // City lights: region mask × towns × streets. Each layer fades to its mean once it is sub-pixel.
+  float region = smoothstep(0.0, 0.4, fbm3(p * 5.0 + 4.0));
+  float t1 = mix(smoothstep(0.5, 0.85, snoise(p * 90.0)), 0.03, smoothstep(0.2, 0.5, 90.0 * px));
+  float t2 = mix(smoothstep(0.4, 0.9, snoise(p * 34.0)), 0.05, smoothstep(0.2, 0.5, 34.0 * px));
+  float ws = 1.0 - smoothstep(0.2, 0.5, 300.0 * px);
+  float streets = ws > 0.0 ? mix(1.0, 0.4 + 1.2 * smoothstep(0.2, 0.8, snoise(p * 300.0)), ws) : 1.0;
+  float cityMask = region * (t1 + 0.35 * t2) * streets * isLand * (1.0 - snow) * (1.0 - arid * 0.7);
   vec3 nightColor = vec3(1.0, 0.72, 0.4) * cityMask * 1.4 * (1.0 - clouds * 0.75) + surface * 0.025;
 
   vec3 color = mix(nightColor, dayColor, day);
 
   // Warm band along the terminator
   float band = exp(-pow((sunDot - 0.02) * 14.0, 2.0));
-  color += vec3(1.0, 0.45, 0.2) * band * 0.035;
+  color += vec3(1.0, 0.45, 0.2) * band * 0.012 * (1.0 - clouds * 0.5);
 
   // Rim haze
-  float fres = pow(1.0 - max(dot(n, normalize(vViewDir)), 0.0), 3.0);
-  color += vec3(0.3, 0.55, 1.0) * fres * day * 0.55;
+  float fres = pow(1.0 - max(dot(n, V), 0.0), 4.0);
+  color += vec3(0.3, 0.55, 1.0) * fres * day * 0.42;
 
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>

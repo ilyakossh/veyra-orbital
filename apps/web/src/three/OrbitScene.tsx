@@ -72,39 +72,180 @@ function Earth({ sunAngle, earthRef, dragRef }: { sunAngle: number; earthRef: Re
   );
 }
 
-/** Built from primitives: spine, habitation ring, cupola, solar wings. */
+/** Solar-cell pattern drawn once into a canvas, so the arrays read as panels up close (no image download). */
+function useSolarTexture() {
+  return useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 512;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#0a1830';
+    g.fillRect(0, 0, c.width, c.height);
+    const cell = 16;
+    for (let y = 0; y < c.height; y += cell) {
+      for (let x = 0; x < c.width; x += cell) {
+        const shade = 22 + ((x * 7 + y * 13) % 9);
+        g.fillStyle = `rgb(${shade - 8} ${shade + 6} ${shade + 34})`;
+        g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      }
+    }
+    // Bus bars every eight cells and a frame.
+    g.fillStyle = '#9a8a6a';
+    for (let y = 0; y < c.height; y += cell * 8) g.fillRect(0, y, c.width, 2);
+    g.fillRect(0, 0, 2, c.height);
+    g.fillRect(c.width - 2, 0, 2, c.height);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }, []);
+}
+
+/**
+ * Veyra Station from primitives: pressurised core with docking nodes, a long truss,
+ * four solar wings, radiators, a rotating habitation ring with lit windows, and a cupola.
+ * Local axes: +Z toward Earth, X along the truss (orbit normal), Y along the direction of travel.
+ */
 function StationModel() {
-  const ring = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Group>(null);
+  const solar = useSolarTexture();
   useFrame((_, dt) => {
-    if (ring.current) ring.current.rotation.z += dt * 0.6;
+    if (ring.current) ring.current.rotation.x += dt * 0.35;
   });
-  const hull = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9d4ca', metalness: 0.55, roughness: 0.35 }), []);
-  const panel = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#1b2a4a', metalness: 0.8, roughness: 0.25, emissive: '#0b1630', emissiveIntensity: 0.4 }),
-    [],
+  const m = useMemo(
+    () => ({
+      hull: new THREE.MeshStandardMaterial({ color: '#dcd7cd', metalness: 0.35, roughness: 0.5 }),
+      foil: new THREE.MeshStandardMaterial({ color: '#c9a062', metalness: 0.9, roughness: 0.32 }),
+      dark: new THREE.MeshStandardMaterial({ color: '#3a3f48', metalness: 0.7, roughness: 0.4 }),
+      truss: new THREE.MeshStandardMaterial({ color: '#a9a49a', metalness: 0.6, roughness: 0.45 }),
+      radiator: new THREE.MeshStandardMaterial({ color: '#f2f0ea', metalness: 0.05, roughness: 0.7, side: THREE.DoubleSide }),
+      panel: new THREE.MeshStandardMaterial({ map: solar, metalness: 0.25, roughness: 0.42, emissive: '#0b1a36', emissiveIntensity: 0.5, side: THREE.DoubleSide }),
+      window: new THREE.MeshStandardMaterial({ color: '#f3d7ac', emissive: '#f0c88a', emissiveIntensity: 2.2 }),
+      glass: new THREE.MeshStandardMaterial({ color: '#1a2233', metalness: 0.9, roughness: 0.08, emissive: '#e4b97f', emissiveIntensity: 0.35 }),
+      red: new THREE.MeshBasicMaterial({ color: '#ff4d3d' }),
+      green: new THREE.MeshBasicMaterial({ color: '#4dff9a' }),
+    }),
+    [solar],
   );
-  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3d7ac', emissive: '#e4b97f', emissiveIntensity: 1.6 }), []);
+
+  const windows = useMemo(() => {
+    const count = 40;
+    return Array.from({ length: count }, (_, i) => (i / count) * Math.PI * 2);
+  }, []);
+
   return (
-    <group scale={0.075}>
-      <mesh material={hull} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.18, 0.18, 2.6, 16]} />
-      </mesh>
-      <mesh ref={ring} material={hull} rotation={[0, Math.PI / 2, 0]}>
-        <torusGeometry args={[0.85, 0.11, 12, 48]} />
+    <group scale={0.068}>
+      {/* Pressurised core along X */}
+      <mesh material={m.hull}>
+        <sphereGeometry args={[0.3, 32, 24]} />
       </mesh>
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * 1.55, 0, 0]}>
-          <mesh material={panel} position={[0, 0.7, 0]}>
-            <boxGeometry args={[0.5, 1.2, 0.02]} />
+        <group key={s}>
+          <mesh material={s > 0 ? m.foil : m.hull} position={[s * 0.62, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.22, 0.22, 0.7, 32]} />
           </mesh>
-          <mesh material={panel} position={[0, -0.7, 0]}>
-            <boxGeometry args={[0.5, 1.2, 0.02]} />
+          <mesh material={m.dark} position={[s * 0.98, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.235, 0.235, 0.04, 32]} />
+          </mesh>
+          <mesh material={m.hull} position={[s * 1.24, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.18, 0.2, 0.5, 32]} />
+          </mesh>
+          {/* Docking port */}
+          <mesh material={m.dark} position={[s * 1.54, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.09, 0.12, 0.12, 24]} />
           </mesh>
         </group>
       ))}
-      <mesh material={glass} position={[0, -0.28, 0]}>
-        <sphereGeometry args={[0.16, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      </mesh>
+      {/* Side modules on the core, along the direction of travel */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={m.hull} position={[0, s * 0.5, 0]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.5, 28]} />
+        </mesh>
+      ))}
+
+      {/* Truss, offset away from Earth */}
+      <group position={[0, 0, -0.42]}>
+        {[
+          [0.07, 0.07],
+          [0.07, -0.07],
+          [-0.07, 0.07],
+          [-0.07, -0.07],
+        ].map(([y = 0, z = 0], i) => (
+          <mesh key={i} material={m.truss} position={[0, y, z]}>
+            <boxGeometry args={[6.4, 0.025, 0.025]} />
+          </mesh>
+        ))}
+        {Array.from({ length: 33 }, (_, i) => -3.2 + i * 0.2).map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            <mesh material={m.truss} rotation={[Math.PI / 4, 0, 0]}>
+              <boxGeometry args={[0.018, 0.2, 0.018]} />
+            </mesh>
+            <mesh material={m.truss} rotation={[-Math.PI / 4, 0, 0]}>
+              <boxGeometry args={[0.018, 0.2, 0.018]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Pylon to the core */}
+        <mesh material={m.truss} position={[0, 0, 0.2]}>
+          <boxGeometry args={[0.08, 0.08, 0.3]} />
+        </mesh>
+
+        {/* Solar wings: two per side, along the direction of travel */}
+        {[-1, 1].map((s) =>
+          [2.35, 2.95].map((x) => (
+            <group key={`${s}${x}`} position={[s * x, 0, 0]}>
+              <mesh material={m.dark} rotation={[0, 0, 0]}>
+                <cylinderGeometry args={[0.03, 0.03, 4.4, 8]} />
+              </mesh>
+              {[-1, 1].map((w) => (
+                <mesh key={w} material={m.panel} position={[0, w * 1.25, 0]} rotation={[0.35, 0, 0]}>
+                  <planeGeometry args={[0.5, 2.1]} />
+                </mesh>
+              ))}
+            </group>
+          )),
+        )}
+        {/* Radiators, edge-on to the sun line */}
+        {[-1, 1].map((s) => (
+          <mesh key={s} material={m.radiator} position={[s * 1.4, 0, -0.45]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[0.8, 0.5]} />
+          </mesh>
+        ))}
+        {/* Navigation lights on the truss tips */}
+        <mesh material={m.red} position={[-3.22, 0, 0]}>
+          <sphereGeometry args={[0.035, 8, 8]} />
+        </mesh>
+        <mesh material={m.green} position={[3.22, 0, 0]}>
+          <sphereGeometry args={[0.035, 8, 8]} />
+        </mesh>
+      </group>
+
+      {/* Habitation ring around the core, spinning about the X axis */}
+      <group ref={ring}>
+        <mesh material={m.hull} rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[1.05, 0.13, 24, 128]} />
+        </mesh>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} material={m.truss} rotation={[(i * Math.PI) / 2, 0, 0]} position={[0, 0, 0]}>
+            <cylinderGeometry args={[0.035, 0.035, 2.1, 10]} />
+          </mesh>
+        ))}
+        {windows.map((a) => (
+          <mesh key={a} material={m.window} position={[0, Math.cos(a) * 1.18, Math.sin(a) * 1.18]} rotation={[a, 0, 0]}>
+            <boxGeometry args={[0.07, 0.012, 0.05]} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Cupola facing Earth */}
+      <group position={[0, 0, 0.28]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh material={m.hull}>
+          <cylinderGeometry args={[0.15, 0.17, 0.1, 24]} />
+        </mesh>
+        <mesh material={m.glass} position={[0, 0.05, 0]}>
+          <sphereGeometry args={[0.13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -128,6 +269,7 @@ function Rig({ sunAngle, follow, playing, onTelemetry }: SceneProps) {
   drag.current.autoSpin = playing;
 
   const orbitPlane = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ORBIT_TILT), []);
+  const orbitNormal = useMemo(() => new THREE.Vector3(0, 1, 0).applyQuaternion(orbitPlane), [orbitPlane]);
   const orbitLine = useMemo(() => {
     const pts = Array.from({ length: 181 }, (_, i) => {
       const a = (i / 180) * Math.PI * 2;
@@ -192,6 +334,10 @@ function Rig({ sunAngle, follow, playing, onTelemetry }: SceneProps) {
       look: new THREE.Vector3(),
       origin: new THREE.Vector3(),
       sun: new THREE.Vector3(),
+      x: new THREE.Vector3(),
+      y: new THREE.Vector3(),
+      z: new THREE.Vector3(),
+      basis: new THREE.Matrix4(),
     }),
     [],
   );
@@ -202,7 +348,12 @@ function Rig({ sunAngle, follow, playing, onTelemetry }: SceneProps) {
     tmp.pos.set(Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R).applyQuaternion(orbitPlane);
     if (station.current) {
       station.current.position.copy(tmp.pos);
-      station.current.lookAt(0, 0, 0);
+      // Truss across the orbit (along its normal), cupola toward Earth.
+      tmp.z.copy(tmp.pos).normalize().negate();
+      tmp.x.copy(orbitNormal);
+      tmp.y.crossVectors(tmp.z, tmp.x);
+      tmp.basis.makeBasis(tmp.x, tmp.y, tmp.z);
+      station.current.quaternion.setFromRotationMatrix(tmp.basis);
     }
 
     // Camera: wide shot, or chase view just behind and above the station.
@@ -211,7 +362,7 @@ function Rig({ sunAngle, follow, playing, onTelemetry }: SceneProps) {
       // above it, looking ahead and down toward the curve of the planet.
       const outward = tmp.local.copy(tmp.pos).normalize();
       tmp.ahead.set(-Math.sin(a), 0, Math.cos(a)).applyQuaternion(orbitPlane); // orbit tangent
-      tmp.camTarget.copy(tmp.pos).addScaledVector(outward, 0.32).addScaledVector(tmp.ahead, -0.62);
+      tmp.camTarget.copy(tmp.pos).addScaledVector(outward, 0.2).addScaledVector(tmp.ahead, -0.52);
       tmp.ahead.multiplyScalar(0.7).add(tmp.pos).addScaledVector(outward, -0.28);
       tmp.look.lerp(tmp.ahead, 0.08);
     } else {
