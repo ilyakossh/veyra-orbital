@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@theme {
+@theme static {
   --color-void: #05060a;
   --color-night: #0a0c12;
   --color-deep: #10131b;

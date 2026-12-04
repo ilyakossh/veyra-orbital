@@ -12,17 +12,106 @@ I used Claude Code (desktop app, Claude Opus) as the main tool, from reading the
 | UI sections and motion | Wrote the components, CSS planet, SVG journey and shaders | Art direction (calm, cinematic, editorial serif + mono telemetry), plus visual review of every section at desktop and 375 px |
 | 3D centrepiece | Wrote the procedural Earth shader, station model, drag controls, chase camera and telemetry | Tuned the look over several rounds from screenshots |
 | Reservation flow | Wrote the per-step resolver, error routing and idempotent submit, plus component tests | Defined the UX states (loading, error, sold-out race, success) |
-| QA | Ran tests, a production build, and the site in a browser (desktop + 375 px); read the console | Accepted or rejected each fix |
+| QA | Ran tests, a production build, and the site in a browser (desktop + 375 px); read the console. Later: Playwright E2E, the styleguide, project skills | Reviewed the site myself in two full passes and filed every issue (see below); accepted or rejected each fix |
 
-I set up a `CLAUDE.md` so every session followed the same rules (money, idempotency, reduced motion, lazy three.js, design tokens).
+I set up a `CLAUDE.md` so every session followed the same rules (money, idempotency, reduced motion, lazy three.js, design tokens). Later I added three project skills and a hook in `.claude/`:
+
+| | What it does |
+|---|---|
+| `skills/visual-qa` | Browser pass at 375 and 1440 px with a per-section checklist (clipped glyphs, overflow, console, reduced motion, keyboard). It encodes what my manual reviews kept catching. |
+| `skills/new-section` | How a section is built here: tokens only, `EASE`/`DURATION` from `design/motion.ts`, a11y semantics, lazy loading of anything heavy, reusing `RevealWords`. |
+| `skills/booking-api` | The invariants (integer money, `FOR UPDATE`, idempotency, partial unique index, no PII in logs) and the order of work for schema changes. |
+| `settings.json` → `Stop` hook | Runs `npm run typecheck`; the session can't end on a type error. |
 
 ## Key prompts
 
-1. **Kickoff** (translated from Russian): *"Here is the brief [Google Doc] and the job post [Djinni]. Build it. Ideally use the stack from the job post, but where the brief says exactly what to do and what to use, follow the brief."*
-2. **Backend constraints:** *"This is fintech: correctness over speed. Money as integers, price computed on the server, never sell more cabins than exist even under concurrent requests, and a retried POST must never create a second booking. Prove it with tests against real Postgres."*
-3. **Form architecture:** *"One form across four steps, validated per step with the same Zod schemas the API uses. Server errors must land on the right field in the right step. Sold-out during submit sends the guest back to cabin selection with fresh availability."*
-4. **Visual QA loop:** *"Open the site in the browser, screenshot every section at 1280 and 375 px, and list what looks cheap or broken before changing anything."*
-5. **3D tuning:** *"The Earth is overexposed and the atmosphere is a thick blue ring. Make it cinematic: dark night side with city lights, a thin rim, a subtle warm terminator. No textures."*
+My messages, translated from Russian and tightened; the substance is unchanged.
+
+1. **Kickoff:** *"Here is the brief [Google Doc] and the job post [Djinni]. Build it. Ideally use the stack from the job post, but where the brief says exactly what to do and what to use, follow the brief."*
+2. **Review pass 1, after scrolling the whole site myself:** *"During the journey the header disappears for a second each time the stage text changes, but only when scrolling down. The orbit line is crooked and the landing is far too abrupt. The Earth and the station look pixelated, especially in 'Ride with the station'. The 'g' in 'Three ways to go up' is clipped. 'Reserve Zenith' sends me to a black screen."*
+3. **Review pass 2, on UX:** *"The 'y' and 'g' are clipped in the hero. The cabin icons (a square, a blue line, dots) mean nothing to me. In views and experiences the numbers sit too high. In the form, 'Cabin?': what is a cabin? Don't let people type names in Cyrillic. The phone needs country detection, and nationality should be a list, not free text."*
+4. **Polish:** *"Make it look like a senior's repo: a real design system, Claude Code skills, E2E tests, a README a reviewer can scan in a minute."*
+
+### Prompt playbook: the project in three prompts
+
+Looking back, this is how I would brief a fresh Claude Code session to rebuild the project with fewer review rounds. It front-loads the constraints that my reviews ended up adding.
+
+**1 · Foundation and backend**
+```text
+Build the "Reserve a seat" backend for VEYRA ORBITAL (fictional orbital hotel, week-long stays, first flights 2031).
+
+Monorepo (npm workspaces): packages/shared, apps/api, apps/web. TypeScript strict everywhere.
+
+packages/shared is the single source of truth:
+- Catalogue: 3 tiers (Horizon €450k, Zenith €720k, Apogee €1.15M per guest, 7 nights) and
+  3 cabins (Meridian 9 m², 1 guest, 4 units; Aurora 14 m², 2 guests, +€85k, 3 units;
+  Solstice 22 m², 4 guests, +€240k, 1 unit). Money is integer euros only.
+- Zod schemas per form step (mission, cabin, guest, confirm) plus the merged request schema.
+  Names: Latin script only (passport). Phone: libphonenumber-js, stored as E.164.
+  Nationality: ISO 3166 alpha-2. Age >= 18 on launch day.
+
+apps/api: Express 5 + Drizzle + PostgreSQL; PGlite when DATABASE_URL is unset.
+- GET /api/missions (remaining cabins per type), POST /api/reservations,
+  GET /api/reservations/:ref (no PII), GET /api/health.
+- The server recomputes the price; never trust the client.
+- Capacity check inside a transaction after SELECT ... FOR UPDATE on the mission row.
+- Idempotency-Key required: same key + same body -> 200 replay, different body -> 409.
+- Partial unique index: one held reservation per email per mission.
+- Helmet with a strict CSP, rate limit on POST, 16 KB body limit, pino without headers/bodies.
+
+Prove it with Vitest + supertest against real Postgres (PGlite in-memory), including
+5 concurrent bookings for the single Solstice cabin -> exactly one 201.
+Write CLAUDE.md with these rules before writing code.
+```
+
+**2 · Landing page and 3D**
+```text
+Build apps/web: React 18 + Vite + Tailwind v4 + Framer Motion + R3F. Quality bar: linear.app / stripe.com.
+Tone: premium, calm, cinematic. Dark space palette, warm ivory type, one sunrise accent, one atmosphere blue.
+Editorial serif (Instrument Serif) for display, Geist for text, Geist Mono for telemetry.
+
+Design system first: tokens in @theme (no raw hex in components), motion tokens (one expo ease-out,
+4 durations), and a /styleguide page that renders the real components.
+
+Sections:
+1. Hero: must land in 3 s with zero image downloads: CSS planet limb + sunrise, T-minus countdown.
+2. Sticky scroll journey: launch / orbit / station / return. Compute the trajectory in polar
+   coordinates around the planet's centre (gravity turn, constant-altitude orbit, shallow re-entry
+   that eases in). Telemetry updates imperatively, without React re-renders.
+3. Station: cabins as top-down floor plans at one shared scale (berths, window, WC, door, 1 m bar),
+   plus views and experiences.
+4. Centrepiece: procedural 3D Earth in GLSL, no textures. Domain-warped continents, octaves added by
+   screen-pixel footprint (fwidth) so close-ups gain detail and nothing aliases, bump relief, clouds,
+   city lights, atmosphere. A detailed station on a 51.6° orbit; drag, time of day, chase camera.
+   three.js lazy-loaded via IntersectionObserver + React.lazy, wrapped in an error boundary.
+5. Three tiers (no checkout), FAQ (Radix Accordion), footer.
+
+Rules: prefers-reduced-motion respected everywhere (MotionConfig + manual checks in rAF loops);
+375-1920 px; text reveal masks must pad descenders; the header hides on scroll with hysteresis
+(Lenis eases deltas, so per-frame checks flicker).
+```
+
+**3 · Reservation flow and verification**
+```text
+Build the 4-step "Reserve a seat" sheet (Radix Dialog), lazy-loaded on first open.
+
+- One React Hook Form instance; a per-step resolver runs the shared Zod schema for the current step.
+- Each step has a one-line intro (e.g. what a "cabin" is).
+- Guest step: phone with a country picker, pre-selected from the browser locale, switched
+  automatically on "+...", formatted as you type; nationality as a select.
+- TanStack Query mutation; idempotency key reused while the body is unchanged.
+- Loading, error and success states. Map server errors to the right step and field; on SOLD_OUT,
+  go back to the cabin step with fresh availability. Focus the step heading on every step change.
+- Error boundary around the lazy chunk (a 404 after a redeploy must not blank the page).
+
+Then verify like a reviewer:
+- Component tests (Testing Library) for the happy path and server-error routing.
+- Playwright on the production build, desktop and mobile: full booking against the real API,
+  idempotent retry, no horizontal overflow, three.js not on the critical path, reduced motion.
+- Open the site in a browser at 375 and 1440 px, screenshot every section, and list what looks
+  cheap or broken before fixing it. Check the main bundle size after every dependency.
+- GitHub Actions: typecheck, unit/API tests, build, then E2E. Dockerfile + railway.json.
+```
 
 ## Where Claude got it wrong, and the fixes
 
@@ -49,8 +138,14 @@ I set up a `CLAUDE.md` so every session followed the same rules (money, idempote
 
 ## What I wrote or changed by hand
 
-> _Fill this in yourself before submitting: list the code you typed or edited, the design decisions you made, and any Claude output you rejected._
+Most of the code was generated, so my work was direction, review and decisions:
 
--
--
--
+- **Stack decision:** the brief's requirements first, the job post's stack wherever the brief left room.
+- **Two full manual review passes** of the running site, desktop and mobile. Every bug in the review-pass sections above came from me scrolling and clicking, not from the tests: the header flicker, the black screen on *Reserve Zenith*, the trajectory shape, the aliasing on the 3D close-up, the clipped glyphs, the unreadable cabin icons, the misaligned numbers.
+- **Product decisions in the form:**
+  - passport-Latin names only, because the manifest goes to a launch provider;
+  - a phone field with country detection instead of free text;
+  - nationality as a list;
+  - an explanation of what a "cabin" is on the step itself.
+- **Rejected output:** the first trajectory (hand-drawn Béziers), the first 3D Earth (overexposed, a thick atmosphere ring), the abstract cabin icons, and the first station model (a handful of primitives that fell apart in close-up).
+- **Process:** turned my review checklist into the `visual-qa` skill, so the next session runs it before saying "done".

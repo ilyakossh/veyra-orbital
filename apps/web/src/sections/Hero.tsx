@@ -86,7 +86,7 @@ export function Hero() {
           <span className="text-line-strong">/</span> First flights March 2031
         </motion.p>
 
-        <h1 id="hero-title" className="display max-w-[14ch] text-[clamp(3.4rem,10.5vw,9.5rem)]">
+        <h1 id="hero-title" className="display flex max-w-[14ch] flex-col text-[clamp(3.4rem,10.5vw,9.5rem)]">
           {['Seven days', 'above', 'everything.'].map((line, i) => (
             <span key={line} className="-my-[0.2em] block overflow-hidden px-[0.06em] py-[0.2em] -mx-[0.06em]">
               <motion.span
