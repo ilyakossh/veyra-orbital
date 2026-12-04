@@ -13,6 +13,8 @@ const env = z
     DATABASE_URL: z.string().url().optional(),
     CORS_ORIGIN: z.string().url().optional(),
     LOG_LEVEL: z.string().default('info'),
+    /** PGlite location when DATABASE_URL is unset, e.g. memory:// for throwaway E2E runs. */
+    PGLITE_DIR: z.string().optional(),
   })
   .parse(process.env);
 
@@ -29,7 +31,7 @@ if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
   logger.warn('DATABASE_URL is not set: using embedded PGlite on local disk. Data will not survive a redeploy.');
 }
 
-const handle = await connect({ databaseUrl: env.DATABASE_URL });
+const handle = await connect({ databaseUrl: env.DATABASE_URL, pgliteDir: env.PGLITE_DIR });
 await seedMissions(handle.db);
 logger.info({ driver: handle.driver }, 'database ready');
 
