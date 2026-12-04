@@ -40,7 +40,12 @@ I set up a `CLAUDE.md` so every session followed the same rules (money, idempote
    - *The trajectory looked hand-drawn.* The orbit wasn't concentric with the planet, and the return hooked back into the ground. The path is now computed in polar coordinates around the planet's centre: a gravity turn, an arc at constant altitude, then a shallow re-entry that eases in.
    - *The 3D Earth and station fell apart in the close-up.* Detail stopped at one noise frequency, and the city-light noise aliased. The shader now adds octaves based on screen pixel size (up to 7 more on zoom, faded below a pixel, so nothing shimmers). It also uses domain-warped continents and finite-difference bump relief. The station was rebuilt with a truss, four textured solar wings (cells drawn into a canvas, nothing downloaded), radiators, a windowed habitation ring and a cupola.
    - *The descender of the italic "g" was clipped.* The word-reveal mask only extended 0.08em below the baseline. It is now padded past descenders, with negative margins so the layout doesn't move.
-10. **Smaller ones:** `crypto.randomUUID` narrowed `crypto` to `never` in a fallback branch (TypeScript error); we switched to `getRandomValues`. `pino-http` logged full request headers by default; it now logs method, URL and status only.
+10. **Second review pass, on UX:**
+   - *The cabin "plans" meant nothing to a reader.* They were a square, a blue line and one to three dots. They are now real top-down floor plans at one shared scale (1 m bar): berths, window or cupola, WC, lounge, door.
+   - *The guest form accepted anything.* Names had to be "letters in any script", so Cyrillic got through, while the flight manifest needs passport Latin. The phone was a loose regex. Now names are Latin-only, accents allowed. The phone has a country picker, pre-selected from the browser locale and switched automatically when you type `+…`; it is formatted as you type, validated with `libphonenumber-js` on both sides, and stored as E.164. Nationality is an ISO-coded select, not free text.
+   - *"Cabin" was unexplained, and the copy said "suites" in one place and "cabins" in another.* Every step now has a one-line intro, and the copy uses "cabin" everywhere.
+   - *Bundle check:* the phone metadata landed in the main chunk at first (+37 KB gzip). Marking `@veyra/shared` as `sideEffects: false` moved it, and zod, into the lazy reservation chunk. The main chunk went from 106 KB to 93 KB gzip.
+11. **Smaller ones:** `crypto.randomUUID` narrowed `crypto` to `never` in a fallback branch (TypeScript error); we switched to `getRandomValues`. `pino-http` logged full request headers by default; it now logs method, URL and status only.
 
 ## What I wrote or changed by hand
 
