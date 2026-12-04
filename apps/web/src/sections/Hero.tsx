@@ -87,7 +87,7 @@ export function Hero() {
 
         <h1 id="hero-title" className="display max-w-[14ch] text-[clamp(3.4rem,10.5vw,9.5rem)]">
           {['Seven days', 'above', 'everything.'].map((line, i) => (
-            <span key={line} className="block overflow-hidden pb-[0.06em]">
+            <span key={line} className="-my-[0.2em] block overflow-hidden px-[0.06em] py-[0.2em] -mx-[0.06em]">
               <motion.span
                 className={i === 1 ? 'inline-block italic text-sun-soft' : 'inline-block'}
                 initial={{ y: '110%' }}
