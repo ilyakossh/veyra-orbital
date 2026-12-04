@@ -1,3 +1,4 @@
+import { EASE } from '../design/motion';
 import { motion, type HTMLMotionProps } from 'framer-motion';
 
 interface Props extends HTMLMotionProps<'div'> {
@@ -12,7 +13,7 @@ export function Reveal({ delay = 0, y = 24, children, ...rest }: Props) {
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '0px 0px -12% 0px' }}
-      transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay }}
+      transition={{ duration: 1, ease: EASE, delay }}
       {...rest}
     >
       {children}
@@ -34,7 +35,7 @@ export function RevealWords({ text, className, delay = 0 }: { text: string; clas
             initial={{ y: '105%' }}
             whileInView={{ y: '0%' }}
             viewport={{ once: true }}
-            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: delay + i * 0.06 }}
+            transition={{ duration: 1.1, ease: EASE, delay: delay + i * 0.06 }}
           >
             {w}
             {i < words.length - 1 ? ' ' : ''}

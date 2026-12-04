@@ -1,3 +1,4 @@
+import { EASE } from '../design/motion';
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { cn } from '../lib/cn';
@@ -47,7 +48,7 @@ export function Nav() {
     <motion.header
       initial={{ y: -24, opacity: 0 }}
       animate={{ y: hidden ? -88 : 0, opacity: 1 }}
-      transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.7, ease: EASE }}
       className="fixed inset-x-0 top-0 z-50 px-4 pt-3 sm:px-6"
     >
       <nav

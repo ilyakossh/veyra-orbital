@@ -1,3 +1,4 @@
+import { EASE } from '../design/motion';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { useReserve } from '../lib/reserve-context';
@@ -5,7 +6,7 @@ import { Arrow, Button } from '../ui/Button';
 import { Countdown } from '../ui/Countdown';
 import { Starfield } from '../ui/Starfield';
 
-const ease = [0.16, 1, 0.3, 1] as const;
+const ease = EASE;
 
 const stats = [
   { k: 'Altitude', v: '408 km' },

@@ -1,3 +1,4 @@
+import { EASE } from '../design/motion';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   depositFor,
@@ -30,7 +31,7 @@ import {
 } from './form';
 import { CabinStep, ConfirmStep, GuestStep, MissionStep } from './steps';
 
-const ease = [0.16, 1, 0.3, 1] as const;
+const ease = EASE;
 
 export default function ReserveDialog() {
   const { open, setOpen, initialTier } = useReserve();

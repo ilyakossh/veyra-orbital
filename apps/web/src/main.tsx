@@ -6,9 +6,13 @@ import './styles.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+
+// The design system page is a separate, lazy route: it adds nothing to the landing bundle.
+const Styleguide = lazy(() => import('./design/Styleguide'));
+const isStyleguide = ['/styleguide', '/styleguide/'].includes(window.location.pathname);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,7 +27,13 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       {/* "user" = honour prefers-reduced-motion for every Framer animation */}
       <MotionConfig reducedMotion="user">
-        <App />
+        {isStyleguide ? (
+          <Suspense fallback={null}>
+            <Styleguide />
+          </Suspense>
+        ) : (
+          <App />
+        )}
       </MotionConfig>
     </QueryClientProvider>
   </StrictMode>,

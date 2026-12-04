@@ -1,3 +1,4 @@
+import { EASE } from '../design/motion';
 import { TIERS, formatEur, type TierId } from '@veyra/shared';
 import { motion } from 'framer-motion';
 import { cn } from '../lib/cn';
@@ -36,7 +37,7 @@ export function Tiers() {
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '0px 0px -10% 0px' }}
-                transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: i * 0.1 }}
+                transition={{ duration: 1, ease: EASE, delay: i * 0.1 }}
                 className={cn(
                   'relative flex flex-col rounded-[28px] border p-7 sm:p-8',
                   featured
