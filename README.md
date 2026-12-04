@@ -2,7 +2,7 @@
 
 Launch website and reservation flow for **Veyra Orbital**, a fictional company selling week-long stays on a private station in low Earth orbit, with first flights in 2031. Built as the NexaPay Full-Stack test task.
 
-**Live:** _add the deployed URL here_ · **Design system:** `/styleguide`
+**Live:** https://veyra-orbital-production-304eda30.up.railway.app · **Design system:** [/styleguide](https://veyra-orbital-production-304eda30.up.railway.app/styleguide)
 
 ![Hero](docs/screenshots/hero.jpg)
 
@@ -67,7 +67,7 @@ flowchart LR
   S[(packages/shared<br/>catalogue + Zod schemas)] -.same code.-> R
   S -.same code.-> A
   R -->|POST /api/reservations<br/>Idempotency-Key| A[Express 5 API]
-  A -->|transaction + SELECT … FOR UPDATE| D[(PostgreSQL<br/>Neon / PGlite)]
+  A -->|transaction + SELECT … FOR UPDATE| D[(PostgreSQL<br/>Railway / PGlite)]
 ```
 
 - **`packages/shared`:** the single source of truth. The catalogue (tiers, cabins, prices) and Zod schemas are used by the form and by the API, so the client and server can never disagree on a rule.
@@ -112,14 +112,16 @@ npm run build
 npm run e2e -w @veyra/web   # Playwright on the production build (run build first)
 ```
 
-## Deploy (Railway + Neon)
+## Deploy (Railway)
 
-The app deploys as one service: one Dockerfile, with `railway.json` for config.
+Live on [Railway](https://railway.com): one app service built from the `Dockerfile` (config in `railway.json`), plus Railway Postgres in the same project.
 
-1. Create a free Postgres database on [Neon](https://neon.tech) and copy its connection string.
-2. On [Railway](https://railway.com), create a project from this repo. It picks up `railway.json` and the `Dockerfile`.
-3. Set `DATABASE_URL` to the Neon string. Railway provides `PORT`.
-4. Deploy. Migrations run on boot, and `/api/health` is the health check.
+1. New project → deploy this GitHub repo. Railway picks up `railway.json` and the `Dockerfile`.
+2. Add a PostgreSQL service to the project.
+3. On the app service, set `DATABASE_URL=${{Postgres.DATABASE_URL}}?sslmode=disable`. The service reaches the database over Railway's private network, which doesn't use TLS. Railway provides `PORT`.
+4. Generate a public domain for port 8080. Migrations run on boot, and `/api/health` is the health check.
+
+Any other Postgres works too (Neon, Supabase): set `DATABASE_URL` to its connection string, and TLS is used automatically for non-local hosts.
 
 CI (GitHub Actions) runs typecheck, unit and API tests and the build, then the Playwright suite on desktop and mobile.
 
