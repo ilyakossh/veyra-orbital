@@ -1,5 +1,5 @@
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 import { useReserve } from '../lib/reserve-context';
 import { Button } from '../ui/Button';
@@ -29,12 +29,18 @@ export function Nav() {
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
+  // Distance travelled in the current direction. Inertial scrolling (Lenis) eases
+  // per-frame deltas towards zero, so a per-frame check would flicker the bar.
+  const travel = useRef(0);
 
   useMotionValueEvent(scrollY, 'change', (y) => {
-    const prev = scrollY.getPrevious() ?? 0;
+    const delta = y - (scrollY.getPrevious() ?? y);
     setScrolled(y > 24);
-    // Hide on fast downward scroll past the hero, reveal on any upward scroll.
-    setHidden(y > 640 && y > prev + 4);
+    if (delta === 0) return;
+    if (Math.sign(delta) !== Math.sign(travel.current)) travel.current = 0;
+    travel.current += delta;
+    if (y < 640 || travel.current < -48) setHidden(false);
+    else if (travel.current > 96) setHidden(true);
   });
 
   return (
