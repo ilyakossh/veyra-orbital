@@ -20,7 +20,7 @@ const FAQ = [
   },
   {
     q: 'Can I bring family or travel with a partner?',
-    a: 'Aurora cabins sleep two and the Solstice suite sleeps four. Every guest must be 18 or older on launch day and complete the programme individually.',
+    a: 'Aurora cabins sleep two and the Solstice cabin sleeps four. Every guest must be 18 or older on launch day and complete the programme individually.',
   },
   {
     q: 'Can I stay in touch with home?',

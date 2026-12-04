@@ -83,7 +83,7 @@ export const CABINS: readonly Cabin[] = [
     maxGuests: 1,
     supplementEur: 0,
     unitsPerMission: 4,
-    description: 'A quiet single suite with a 60 cm Earth-facing port.',
+    description: 'A quiet single cabin with a 60 cm Earth-facing port.',
     features: ['Earth-facing port', 'Sleep cocoon', 'Ambient light wall'],
   },
   {
@@ -103,7 +103,7 @@ export const CABINS: readonly Cabin[] = [
     maxGuests: 4,
     supplementEur: 240_000,
     unitsPerMission: 1,
-    description: 'The only suite with its own cupola. Built for families and close friends.',
+    description: 'The only cabin with its own cupola. Built for families and close friends.',
     features: ['Private cupola', 'Lounge module', 'Four berths', 'Dedicated steward'],
   },
 ] as const;
