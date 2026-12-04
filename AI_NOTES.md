@@ -25,12 +25,86 @@ I set up a `CLAUDE.md` so every session followed the same rules (money, idempote
 
 ## Key prompts
 
-My messages, translated from Russian and tightened; the substance is unchanged.
+The four messages that drove the project. I wrote them in Russian and conversationally; these are the same messages edited into self-contained prompts, with the context and acceptance criteria made explicit.
 
-1. **Kickoff:** *"Here is the brief [Google Doc] and the job post [Djinni]. Build it. Ideally use the stack from the job post, but where the brief says exactly what to do and what to use, follow the brief."*
-2. **Review pass 1, after scrolling the whole site myself:** *"During the journey the header disappears for a second each time the stage text changes, but only when scrolling down. The orbit line is crooked and the landing is far too abrupt. The Earth and the station look pixelated, especially in 'Ride with the station'. The 'g' in 'Three ways to go up' is clipped. 'Reserve Zenith' sends me to a black screen."*
-3. **Review pass 2, on UX:** *"The 'y' and 'g' are clipped in the hero. The cabin icons (a square, a blue line, dots) mean nothing to me. In views and experiences the numbers sit too high. In the form, 'Cabin?': what is a cabin? Don't let people type names in Cyrillic. The phone needs country detection, and nationality should be a list, not free text."*
-4. **Polish:** *"Make it look like a senior's repo: a real design system, Claude Code skills, E2E tests, a README a reviewer can scan in a minute."*
+**1 · Kickoff: brief to working product**
+```text
+Attached: the test brief (Google Doc) and the job post (Djinni, Full Stack Developer, TS/React/Node, AI-assisted).
+
+Goal: build the VEYRA ORBITAL launch site and "Reserve a seat" flow exactly as the brief describes,
+at the quality bar it names (linear.app / stripe.com).
+
+Stack rule: where the brief prescribes something, follow the brief. Where it leaves room,
+use the job post's stack: React 18 + Vite + Tailwind + Framer Motion + three.js on the front;
+Node + Express + PostgreSQL + Drizzle on the back; TanStack Query, React Hook Form + Zod,
+Vitest/Playwright, Docker + GitHub Actions.
+
+Deliver:
+- Landing: hero that lands in 3 s; scroll story in 4 stages (launch, orbit, station, return);
+  station section (cabins, views, experiences); one interactive centrepiece; 3 mission tiers
+  without checkout; FAQ; footer.
+- Reserve a seat: 4 steps (date, cabin, guest details, confirmation) with validation and
+  loading / error / success states, persisted through our own Node + PostgreSQL API.
+- 375-1920 px, fast on mobile, prefers-reduced-motion respected, deployable as one service.
+- Real commit history (no squashing), README, AI_NOTES.md, CLAUDE.md.
+
+Treat the backend like fintech: integer money, server-side pricing, no overbooking under
+concurrency, idempotent POST. Prove it with tests. Check everything in a real browser before
+calling it done.
+```
+
+**2 · Review pass 1: what I found clicking through the site**
+```text
+I went through the whole site on desktop. Fix each of these, find the root cause rather than
+patching the symptom, and verify each fix in the browser:
+
+1. Journey section: while scrolling DOWN, the header disappears for a moment and comes back,
+   roughly whenever the stage text changes. Scrolling up is fine.
+2. The trajectory line looks crooked, and the landing is far too abrupt. It should read like a
+   real flight: launch, orbit, then a gentle return.
+3. 3D centrepiece: the Earth and the station look pixelated and unfinished, and in
+   "Ride with the station" it's very obvious. I want detail that holds up close.
+4. Mission tiers heading "Three ways to go up.": the bottom of the "g" is clipped.
+5. "Reserve Zenith" sends me to a black screen. Nothing on a page should ever blank the whole site.
+
+Afterwards log every one of these in AI_NOTES under "where Claude got it wrong".
+```
+
+**3 · Review pass 2: UX and data quality**
+```text
+Second pass, desktop and mobile. The 3D and the trajectory are good now. Remaining issues:
+
+Visual
+1. Hero "Seven days above everything.": the "y" and "g" glyphs are clipped. Check every
+   display heading for the same problem.
+2. Cabin cards: the icons (a square, a blue line, 1-3 dots) mean nothing to a reader. Replace
+   them with something that explains the cabin at a glance.
+3. Views / Experiences: the numbers 01-04 sit too high and look unaligned; the block as a whole
+   feels odd. Redesign it.
+
+Reservation flow
+4. Step 2 says "Cabin" with no explanation. A guest won't know what that means. Explain each step.
+5. Names: don't accept Cyrillic or other scripts. It's a flight manifest; use passport Latin.
+6. Phone: add country selection with automatic detection and real per-country validation.
+7. Nationality: a list of countries, not free text.
+
+Keep the main bundle size in check, and update tests and AI_NOTES.
+```
+
+**4 · Polish: make the repo reviewer-ready**
+```text
+Make the project look and read like a senior engineer's repo to anyone who opens it:
+
+- A real design system: centralised tokens (colour, type, motion) and a living /styleguide
+  page that renders the production components.
+- Claude Code set up in the repo: project skills for the recurring work (visual QA,
+  new sections, API changes) and a hook that blocks finishing on a type error.
+- Playwright E2E on the production build, desktop and mobile, wired into CI.
+- README a reviewer can scan in a minute: screenshots, architecture diagram, key numbers.
+- AI_NOTES: my prompts written as clean, structured prompts, plus a playbook to rebuild the
+  project in 2-3 prompts.
+Then push everything to a public GitHub repository.
+```
 
 ### Prompt playbook: the project in three prompts
 
