@@ -25,6 +25,10 @@ const logger = pino({
 const here = path.dirname(fileURLToPath(import.meta.url));
 const staticDir = path.resolve(here, '../../web/dist');
 
+if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
+  logger.warn('DATABASE_URL is not set: using embedded PGlite on local disk. Data will not survive a redeploy.');
+}
+
 const handle = await connect({ databaseUrl: env.DATABASE_URL });
 await seedMissions(handle.db);
 logger.info({ driver: handle.driver }, 'database ready');
