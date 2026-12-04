@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { CABIN_IDS, TIER_IDS, getCabin } from './catalog.js';
+import { isCountryCode, normalizePhone } from './countries.js';
 
 /** ISO calendar date, e.g. 2031-03-14 */
 const isoDate = z
   .string()
+  .min(1, 'Date of birth is required')
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD');
 
 const trimmed = (min: number, max: number, label: string) =>
@@ -13,9 +15,10 @@ const trimmed = (min: number, max: number, label: string) =>
     .min(min, min === 1 ? `${label} is required` : `${label} must be at least ${min} characters`)
     .max(max, `${label} must be at most ${max} characters`);
 
-// Letters (any script), spaces, apostrophes, hyphens and dots — "Anne-Marie O'Neil Jr."
-const personName = (label: string) =>
-  trimmed(1, 80, label).regex(/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u, `${label} contains unsupported characters`);
+// Latin letters as printed on the passport, accents allowed ("José", "Müller", "Anne-Marie O'Neil Jr.").
+// Cyrillic, CJK etc. are rejected: the flight manifest goes to the launch provider in Latin script.
+const NAME_RE = /^[A-Za-zÀ-ÖØ-öø-ɏ][A-Za-zÀ-ÖØ-öø-ɏ .'-]*$/;
+const personName = (label: string) => trimmed(1, 80, label).regex(NAME_RE, 'Use Latin letters, as in your passport');
 
 export const missionStepSchema = z.object({
   missionId: z.string().min(1, 'Choose a mission date'),
@@ -34,10 +37,19 @@ export const cabinStepSchema = z.object({
 export const guestStepSchema = z.object({
   firstName: personName('First name'),
   lastName: personName('Last name'),
-  email: trimmed(3, 254, 'Email').toLowerCase().email('Enter a valid email address'),
-  phone: trimmed(6, 24, 'Phone').regex(/^\+?[0-9 ()-]{6,24}$/, 'Enter a valid phone number, e.g. +372 5555 0100'),
+  email: trimmed(1, 254, 'Email').toLowerCase().email('Enter a valid email address'),
+  // International format; validated against the country's numbering plan and stored as E.164.
+  phone: trimmed(6, 32, 'Phone').transform((value, ctx) => {
+    const e164 = normalizePhone(value);
+    if (!e164) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid number for the selected country' });
+      return z.NEVER;
+    }
+    return e164;
+  }),
   dateOfBirth: isoDate,
-  nationality: trimmed(2, 56, 'Nationality'),
+  // ISO 3166-1 alpha-2, e.g. "EE"
+  nationality: z.string({ required_error: 'Choose your nationality' }).refine(isCountryCode, 'Choose your nationality'),
   notes: z.string().trim().max(1000, 'Keep notes under 1000 characters').optional().default(''),
 });
 

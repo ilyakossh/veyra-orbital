@@ -11,7 +11,7 @@ const valid = {
   email: '  Anne@Example.COM ',
   phone: '+372 5555 0100',
   dateOfBirth: '1984-02-29',
-  nationality: 'Estonian',
+  nationality: 'EE',
   acceptTerms: true,
 };
 
@@ -39,6 +39,23 @@ describe('reservationRequestSchema', () => {
 
   it('rejects names with markup', () => {
     expect(reservationRequestSchema.safeParse({ ...valid, firstName: '<script>' }).success).toBe(false);
+  });
+
+  it('accepts accented Latin names but not other scripts', () => {
+    expect(reservationRequestSchema.safeParse({ ...valid, firstName: 'José', lastName: 'Müller' }).success).toBe(true);
+    const cyrillic = reservationRequestSchema.safeParse({ ...valid, firstName: 'Илья' });
+    expect(cyrillic.success).toBe(false);
+    expect(cyrillic.error?.issues[0]?.message).toBe('Use Latin letters, as in your passport');
+  });
+
+  it('validates the phone against the country plan and stores E.164', () => {
+    expect(reservationRequestSchema.parse(valid).phone).toBe('+37255550100');
+    expect(reservationRequestSchema.safeParse({ ...valid, phone: '+372 12' }).success).toBe(false);
+    expect(reservationRequestSchema.safeParse({ ...valid, phone: '5555 0100' }).success).toBe(false);
+  });
+
+  it('only takes ISO country codes for nationality', () => {
+    expect(reservationRequestSchema.safeParse({ ...valid, nationality: 'Estonian' }).success).toBe(false);
   });
 });
 
