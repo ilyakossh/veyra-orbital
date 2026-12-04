@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import type { Telemetry } from '../three/OrbitScene';
 import { cn } from '../lib/cn';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Reveal, RevealWords } from '../ui/Reveal';
 
 const OrbitScene = lazy(() => import('../three/OrbitScene'));
@@ -84,9 +85,20 @@ export function Centrepiece() {
             className="relative mt-14 aspect-[4/5] w-full overflow-hidden rounded-[28px] border hairline bg-[radial-gradient(120%_80%_at_50%_20%,#0d1424_0%,#05060a_70%)] sm:aspect-[16/10] lg:aspect-[16/8.5]"
           >
             {webgl && near ? (
-              <Suspense fallback={<SceneLoading />}>
-                <OrbitScene sunAngle={sunAngle} follow={follow} playing={playing} onTelemetry={setTelemetry} />
-              </Suspense>
+              <ErrorBoundary
+                fallback={(retry) => (
+                  <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center text-mist">
+                    The 3D orbit view stopped responding.
+                    <button type="button" onClick={retry} className="glass rounded-full px-4 py-2 text-[12px] text-ivory">
+                      Try again
+                    </button>
+                  </div>
+                )}
+              >
+                <Suspense fallback={<SceneLoading />}>
+                  <OrbitScene sunAngle={sunAngle} follow={follow} playing={playing} onTelemetry={setTelemetry} />
+                </Suspense>
+              </ErrorBoundary>
             ) : webgl ? (
               <SceneLoading />
             ) : (
