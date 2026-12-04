@@ -64,8 +64,60 @@ const STAGES: Stage[] = [
 // Where each stage begins along the scroll (0–1). Launch gets the most room.
 const BOUNDS = [0, 0.28, 0.5, 0.76, 1];
 
-// Starts and ends on the limb of the Earth circle (cx 500, cy 1560, r 1000).
-const TRAJECTORY = 'M150 623 C175 450 280 300 440 258 C540 232 640 228 740 246 C850 266 905 420 872 632';
+// Geometry in SVG units: the Earth is a circle around (CX, CY); orbits are concentric with it.
+const CX = 500;
+const CY = 1560;
+const R_EARTH = 1000;
+const R_PARKING = 1242; // first orbit after launch (~210 km)
+const R_STATION = 1250; // station orbit (408 km)
+// Angles from the top of the planet, in radians (negative = left).
+const A_LAUNCH = -0.36;
+const A_INSERT = -0.08;
+const A_STATION = 0.05;
+const A_SPLASH = 0.38;
+
+const ease = {
+  outCubic: (t: number) => 1 - Math.pow(1 - t, 3),
+  inOut: (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+};
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+const polar = (a: number, r: number) => ({ x: CX + r * Math.sin(a), y: CY - r * Math.cos(a) });
+
+/**
+ * Craft position for scroll progress p, piecewise per stage so the picture matches the story:
+ * a gravity turn (vertical first, then flattening), a chase along the orbit, docked at the station,
+ * then a long shallow re-entry that steepens only under parachutes near the sea.
+ */
+function craftAt(p: number) {
+  const t = (i: number) => clamp01((p - BOUNDS[i]!) / (BOUNDS[i + 1]! - BOUNDS[i]!));
+  if (p < BOUNDS[1]!) {
+    const u = t(0);
+    // Altitude rises fast while the angle barely moves, then the craft pitches over.
+    return polar(A_LAUNCH + (A_INSERT - A_LAUNCH) * Math.pow(u, 1.1), R_EARTH + (R_PARKING - R_EARTH) * (1 - Math.pow(1 - u, 1.9)));
+  }
+  if (p < BOUNDS[2]!) {
+    const u = t(1);
+    return polar(A_INSERT + (A_STATION - A_INSERT) * u, R_PARKING + (R_STATION - R_PARKING) * ease.inOut(u));
+  }
+  if (p < BOUNDS[3]!) return polar(A_STATION, R_STATION);
+  const u = t(3);
+  // Deorbit: leaves the station level, descends steepest mid-way, then eases in under parachutes.
+  const drop = 0.75 * (u * u * (3 - 2 * u)) + 0.25 * u * u;
+  const along = 0.8 * u + 0.2 * ease.outCubic(u);
+  return polar(A_STATION + (A_SPLASH - A_STATION) * along, R_STATION - (R_STATION - R_EARTH) * drop);
+}
+
+// Pre-sampled polyline of the whole flight, plus cumulative length for drawing it by scroll.
+const SAMPLES = Array.from({ length: 361 }, (_, i) => craftAt(i / 360));
+const CUM = SAMPLES.reduce<number[]>((acc, pt, i) => {
+  const prev = SAMPLES[i - 1];
+  acc.push(i === 0 || !prev ? 0 : acc[i - 1]! + Math.hypot(pt.x - prev.x, pt.y - prev.y));
+  return acc;
+}, []);
+const TOTAL = CUM[CUM.length - 1]!;
+const TRAJECTORY = SAMPLES.map((pt, i) => `${i ? 'L' : 'M'}${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+const STATION_PT = polar(A_STATION, R_STATION);
+const ORBIT_LABEL = polar(-0.3, R_STATION + 12);
 
 function stageAt(p: number) {
   for (let i = BOUNDS.length - 2; i >= 0; i--) if (p >= BOUNDS[i]!) return i;
@@ -196,18 +248,17 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
 
   // Imperative updates: 60 fps without re-rendering React.
   useMotionValueEvent(progress, 'change', (p) => {
-    const path = pathRef.current;
-    if (path && craftRef.current) {
-      const len = path.getTotalLength();
-      const pt = path.getPointAtLength(len * Math.min(1, Math.max(0, p)));
-      craftRef.current.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
-    }
+    const q = clamp01(p);
+    const pt = craftAt(q);
+    craftRef.current?.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+    const flown = CUM[Math.round(q * (CUM.length - 1))]!;
+    pathRef.current?.setAttribute('stroke-dashoffset', (TOTAL - flown).toFixed(1));
     const { alt, vel } = telemetry(p);
     if (altRef.current) altRef.current.textContent = Math.round(alt).toString().padStart(3, '0');
     if (velRef.current) velRef.current.textContent = Math.round(vel).toLocaleString('en-US');
   });
 
-  const glow = useTransform(progress, [0.82, 0.9, 0.98], [0, 0.7, 0]);
+  const glow = useTransform(progress, [0.8, 0.88, 0.95], [0, 0.85, 0]);
   const stationOpacity = useTransform(progress, [0.4, 0.5, 0.76, 0.84], [0.35, 1, 1, 0.35]);
 
   return (
@@ -235,32 +286,38 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
         </defs>
 
         {/* Orbit altitude guide */}
-        <ellipse cx="500" cy="1540" rx="1120" ry="1310" fill="none" stroke="rgb(236 230 218 / 0.12)" strokeDasharray="2 7" />
-        <text x="60" y="246" className="fill-[rgb(236_230_218/0.35)] font-mono text-[13px] tracking-[0.2em]">
+        <circle cx={CX} cy={CY} r={R_STATION} fill="none" stroke="rgb(236 230 218 / 0.12)" strokeDasharray="2 7" />
+        <text
+          x={ORBIT_LABEL.x}
+          y={ORBIT_LABEL.y}
+          transform={`rotate(${(-0.3 * 180) / Math.PI} ${ORBIT_LABEL.x} ${ORBIT_LABEL.y})`}
+          className="fill-[rgb(236_230_218/0.35)] font-mono text-[13px] tracking-[0.2em]"
+        >
           408 KM
         </text>
-        <line x1="130" x2="210" y1="242" y2="242" stroke="rgb(236 230 218 / 0.18)" />
 
         {/* Earth */}
-        <circle cx="500" cy="1560" r="1000" fill="url(#j-earth)" />
-        <circle cx="500" cy="1560" r="1000" fill="none" stroke="#7fb2ff" strokeOpacity="0.55" strokeWidth="1.5" />
-        <circle cx="500" cy="1560" r="1010" fill="none" stroke="#7fb2ff" strokeOpacity="0.18" strokeWidth="14" filter="url(#j-blur)" />
+        <circle cx={CX} cy={CY} r={R_EARTH} fill="url(#j-earth)" />
+        <circle cx={CX} cy={CY} r={R_EARTH} fill="none" stroke="#7fb2ff" strokeOpacity="0.55" strokeWidth="1.5" />
+        <circle cx={CX} cy={CY} r={R_EARTH + 10} fill="none" stroke="#7fb2ff" strokeOpacity="0.18" strokeWidth="14" filter="url(#j-blur)" />
 
         {/* Ground track: full path, faint */}
         <path d={TRAJECTORY} fill="none" stroke="rgb(236 230 218 / 0.12)" strokeWidth="1.25" strokeDasharray="3 6" />
         {/* Flown path, drawn by scroll */}
-        <motion.path
+        <path
           ref={pathRef}
           d={TRAJECTORY}
           fill="none"
           stroke="url(#j-path)"
           strokeWidth="1.75"
           strokeLinecap="round"
-          style={{ pathLength: progress }}
+          strokeLinejoin="round"
+          strokeDasharray={TOTAL.toFixed(1)}
+          strokeDashoffset={TOTAL.toFixed(1)}
         />
 
         {/* Station */}
-        <motion.g style={{ opacity: stationOpacity }} transform="translate(612 226)">
+        <motion.g style={{ opacity: stationOpacity }} transform={`translate(${STATION_PT.x} ${STATION_PT.y})`}>
           <circle r="22" fill="none" stroke="rgb(236 230 218 / 0.5)" />
           <rect x="-34" y="-3" width="20" height="6" fill="rgb(228 185 127 / 0.65)" />
           <rect x="14" y="-3" width="20" height="6" fill="rgb(228 185 127 / 0.65)" />
@@ -270,11 +327,9 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
           </text>
         </motion.g>
 
-        {/* Re-entry plasma */}
-        <motion.ellipse style={{ opacity: glow }} cx="897" cy="470" rx="7" ry="34" fill="#ff9f6b" filter="url(#j-blur)" opacity="0" />
-
-        {/* Craft */}
-        <g ref={craftRef} transform="translate(150 623)">
+        {/* Craft, with a plasma halo during re-entry */}
+        <g ref={craftRef} transform={`translate(${SAMPLES[0]!.x} ${SAMPLES[0]!.y})`}>
+          <motion.circle style={{ opacity: glow }} r="16" fill="#ff9f6b" filter="url(#j-blur)" opacity="0" />
           <circle r="14" fill="rgb(243 215 172 / 0.18)" />
           <circle r="4.5" fill="#fff" />
         </g>
