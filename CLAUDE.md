@@ -23,3 +23,10 @@ Launch site + reservation flow for a fictional orbital hotel (NexaPay test task)
 - `npm test` — Vitest in all workspaces (API tests run against in-memory PGlite).
 - `npm run typecheck`, `npm run build`.
 - `npm run db:generate -w @veyra/api` after changing `apps/api/src/db/schema.ts`.
+
+## Skills and hooks (`.claude/`)
+- `visual-qa`: browser pass at 375 and 1440 px. Run it after any UI change, before calling it done.
+- `new-section`: how a section or component is built here (tokens, motion, lazy loading, a11y).
+- `booking-api`: the invariants and workflow for API, schema and validation changes.
+- A `Stop` hook runs `npm run typecheck`, so a session cannot end on a type error.
+- Design system: tokens in `apps/web/src/styles.css` and `apps/web/src/design/motion.ts`, rendered live at `/styleguide`.

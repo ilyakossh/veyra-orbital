@@ -9,3 +9,7 @@ dist
 coverage
 playwright-report
 test-results
+
+# Local Claude Code state (project skills and settings.json are committed)
+.claude/settings.local.json
+.claude/launch.json

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npm run typecheck --silent >/dev/null 2>&1 || (echo 'Typecheck failed: run npm run typecheck and fix the errors before finishing.' >&2; exit 2)",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
