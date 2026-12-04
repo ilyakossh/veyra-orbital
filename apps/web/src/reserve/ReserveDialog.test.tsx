@@ -101,7 +101,7 @@ describe('Reserve a seat', () => {
     await user.type(screen.getByLabelText('Email'), 'ada@example.com');
     await user.type(screen.getByLabelText('Phone'), '+372 5555 0100');
     await user.type(screen.getByLabelText('Date of birth'), '2015-01-01');
-    await user.type(screen.getByLabelText('Nationality'), 'Estonian');
+    await user.selectOptions(screen.getByLabelText('Nationality'), 'EE');
     await user.click(screen.getByRole('button', { name: /continue/i }));
     // Too young on launch day
     expect(await screen.findByText(/18 or older on launch day/i, { selector: '[role=alert]' })).toBeInTheDocument();
@@ -120,7 +120,13 @@ describe('Reserve a seat', () => {
     expect(await screen.findByText('VO-7KQ2MX')).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
     expect((post[1]!.headers as Record<string, string>)['Idempotency-Key']).toMatch(/^[a-f0-9]{32}$/);
-    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ tier: 'horizon', cabin: 'meridian', guests: 1 });
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({
+      tier: 'horizon',
+      cabin: 'meridian',
+      guests: 1,
+      phone: '+37255550100',
+      nationality: 'EE',
+    });
   });
 
   it('routes server field errors back to the right step', async () => {
@@ -147,7 +153,7 @@ describe('Reserve a seat', () => {
     await user.type(screen.getByLabelText('Email'), 'ada@example.com');
     await user.type(screen.getByLabelText('Phone'), '+372 5555 0100');
     await user.type(screen.getByLabelText('Date of birth'), '1980-06-01');
-    await user.type(screen.getByLabelText('Nationality'), 'Estonian');
+    await user.selectOptions(screen.getByLabelText('Nationality'), 'EE');
     await user.click(screen.getByRole('button', { name: /continue/i }));
     await user.click(await screen.findByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: /hold my seat/i }));

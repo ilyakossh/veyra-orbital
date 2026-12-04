@@ -2,6 +2,7 @@ import {
   CABINS,
   TIERS,
   depositFor,
+  dialCode,
   formatEur,
   getCabin,
   getTier,
@@ -10,6 +11,8 @@ import {
 } from '@veyra/shared';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { cn } from '../lib/cn';
+import { useEffect } from 'react';
+import { CountrySelect, PhoneField, countryName, guessCountry } from './country-fields';
 import { FieldError, TextArea, TextField } from './fields';
 import { formatDate, type FormValues } from './form';
 
@@ -197,19 +200,38 @@ function StepperButton({ label, disabled, onClick, children }: { label: string; 
 }
 
 export function GuestStep({ launchDate }: { launchDate?: string }) {
-  const { register, formState } = useFormContext<FormValues>();
+  const { register, formState, control, setValue, getValues } = useFormContext<FormValues>();
   const e = formState.errors;
+  const [phoneCountry, phoneNational, nationality] = useWatch({ control, name: ['phoneCountry', 'phoneNational', 'nationality'] });
+
+  // Pre-select the phone country from the browser locale; the guest can change it.
+  useEffect(() => {
+    if (!getValues('phoneCountry')) {
+      const guess = guessCountry();
+      if (guess) setValue('phoneCountry', guess);
+    }
+  }, [getValues, setValue]);
+
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[14px] leading-relaxed text-mist">
-        Lead guest details. We collect details for your companions during the pre-flight programme.
-      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="First name" autoComplete="given-name" error={e.firstName?.message} {...register('firstName')} />
         <TextField label="Last name" autoComplete="family-name" error={e.lastName?.message} {...register('lastName')} />
       </div>
       <TextField label="Email" type="email" inputMode="email" autoComplete="email" error={e.email?.message} {...register('email')} />
-      <TextField label="Phone" type="tel" inputMode="tel" autoComplete="tel" error={e.phone?.message} {...register('phone')} />
+      <PhoneField
+        country={phoneCountry}
+        national={phoneNational}
+        error={e.phone?.message}
+        onChange={({ country, national }) => {
+          setValue('phoneCountry', country);
+          setValue('phoneNational', national);
+          // The API wants one international string; it re-validates and stores E.164.
+          setValue('phone', country && national ? `${dialCode(country)} ${national}` : national, {
+            shouldValidate: !!e.phone,
+          });
+        }}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Date of birth"
@@ -221,7 +243,12 @@ export function GuestStep({ launchDate }: { launchDate?: string }) {
           hint="18 or older on launch day"
           {...register('dateOfBirth')}
         />
-        <TextField label="Nationality" autoComplete="country-name" error={e.nationality?.message} {...register('nationality')} />
+        <CountrySelect
+          label="Nationality"
+          value={nationality}
+          error={e.nationality?.message}
+          onChange={(code) => setValue('nationality', code, { shouldValidate: !!e.nationality })}
+        />
       </div>
       <TextArea label="Anything we should know? (optional)" error={e.notes?.message} {...register('notes')} />
     </div>
@@ -243,6 +270,8 @@ export function ConfirmStep({ mission }: { mission?: MissionDTO }) {
     ['Guests', String(v.guests)],
     ['Lead guest', `${v.firstName} ${v.lastName}`],
     ['Email', v.email],
+    ['Phone', v.phone],
+    ['Nationality', countryName(v.nationality)],
   ];
 
   return (

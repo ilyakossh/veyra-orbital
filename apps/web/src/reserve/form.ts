@@ -7,16 +7,37 @@ import {
   guestStepSchema,
   missionStepSchema,
   type CabinId,
+  type CountryCode,
   type TierId,
 } from '@veyra/shared';
 import type { FieldErrors, Resolver } from 'react-hook-form';
 import { z, type ZodTypeAny } from 'zod';
 
 export const STEPS = [
-  { id: 'mission', label: 'Mission', title: 'Choose your mission' },
-  { id: 'cabin', label: 'Cabin', title: 'Choose your cabin' },
-  { id: 'guest', label: 'Guest', title: 'Who is flying?' },
-  { id: 'confirm', label: 'Confirm', title: 'Review and hold your seat' },
+  {
+    id: 'mission',
+    label: 'Mission',
+    title: 'Choose your mission',
+    intro: 'Pick a launch date and a tier. The tier sets what your week includes; every tier is seven nights aboard.',
+  },
+  {
+    id: 'cabin',
+    label: 'Cabin',
+    title: 'Choose your cabin',
+    intro: 'Your cabin is your private room on the station: where you sleep, and your own window on Earth. Larger cabins add a one-off supplement.',
+  },
+  {
+    id: 'guest',
+    label: 'Guest',
+    title: 'Who is flying?',
+    intro: 'Lead guest details, written as in the passport. We collect details for your companions during the pre-flight programme.',
+  },
+  {
+    id: 'confirm',
+    label: 'Confirm',
+    title: 'Review and hold your seat',
+    intro: 'Nothing is charged today. Holding a seat reserves your cabin for 14 days while our medical team reviews your clearance.',
+  },
 ] as const;
 
 export type StepIndex = 0 | 1 | 2 | 3;
@@ -30,7 +51,10 @@ export interface FormValues {
   firstName: string;
   lastName: string;
   email: string;
+  /** International number, derived from phoneCountry + phoneNational. */
   phone: string;
+  phoneCountry: CountryCode | '';
+  phoneNational: string;
   dateOfBirth: string;
   nationality: string;
   notes: string;
@@ -46,6 +70,8 @@ export const defaultValues: FormValues = {
   lastName: '',
   email: '',
   phone: '',
+  phoneCountry: '',
+  phoneNational: '',
   dateOfBirth: '',
   nationality: '',
   notes: '',
@@ -62,6 +88,8 @@ export const FIELD_STEP: Record<keyof FormValues, StepIndex> = {
   lastName: 2,
   email: 2,
   phone: 2,
+  phoneCountry: 2,
+  phoneNational: 2,
   dateOfBirth: 2,
   nationality: 2,
   notes: 2,

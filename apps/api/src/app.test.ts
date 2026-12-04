@@ -23,7 +23,7 @@ function body(overrides: Record<string, unknown> = {}) {
     email: `ada+${randomUUID().slice(0, 8)}@example.com`,
     phone: '+372 5555 0100',
     dateOfBirth: '1980-06-01',
-    nationality: 'Estonian',
+    nationality: 'EE',
     notes: '',
     acceptTerms: true,
     ...overrides,

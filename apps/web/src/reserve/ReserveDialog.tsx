@@ -192,9 +192,10 @@ export default function ReserveDialog() {
                             exit={{ opacity: 0, x: direction * -32 }}
                             transition={{ duration: 0.45, ease }}
                           >
-                            <h2 ref={headingRef} tabIndex={-1} className="display pb-7 pt-2 text-[2.4rem] outline-none sm:text-[2.8rem]">
+                            <h2 ref={headingRef} tabIndex={-1} className="display pt-2 text-[2.4rem] outline-none sm:text-[2.8rem]">
                               {STEPS[step].title}
                             </h2>
+                            <p className="max-w-md pb-7 pt-3 text-[14px] leading-relaxed text-mist">{STEPS[step].intro}</p>
                             {step === 0 &&
                               (missions.isPending ? (
                                 <MissionsSkeleton />
@@ -311,7 +312,7 @@ function Footer({
           <p className="eyebrow !text-[10px]">{total ? 'Total' : 'From'}</p>
           <p className="truncate text-[15px] tabular-nums text-ivory">
             {formatEur(total ?? fromPrice)}
-            {total && <span className="ml-2 text-[12px] text-sun">deposit {formatEur(depositFor(total))}</span>}
+            {total && <span className="ml-2 hidden text-[12px] text-sun min-[420px]:inline">deposit {formatEur(depositFor(total))}</span>}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
