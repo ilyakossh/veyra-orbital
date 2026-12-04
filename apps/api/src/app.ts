@@ -37,7 +37,19 @@ export function createApp(opts: AppOptions) {
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Railway / Cloudflare sit in front of us
 
-  if (opts.logger) app.use(pinoHttp({ logger: opts.logger, autoLogging: { ignore: (r) => r.url === '/api/health' } }));
+  if (opts.logger) {
+    app.use(
+      pinoHttp({
+        logger: opts.logger,
+        autoLogging: { ignore: (r) => r.url === '/api/health' || !r.url?.startsWith('/api') },
+        // Keep logs lean and free of PII: no headers, no bodies.
+        serializers: {
+          req: (r) => ({ id: r.id, method: r.method, url: r.url }),
+          res: (r) => ({ statusCode: r.statusCode }),
+        },
+      }),
+    );
+  }
 
   app.use(
     helmet({
