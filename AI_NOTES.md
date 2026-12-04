@@ -34,7 +34,13 @@ I set up a `CLAUDE.md` so every session followed the same rules (money, idempote
 6. **The camera didn't fit portrait screens.** At 4:5 the globe was cut off at the sides. The camera distance now comes from the aspect ratio (fit horizontally on portrait, vertically on landscape).
 7. **The reservation steps kept their scroll position.** Moving to the next step opened it halfway down, with the heading hidden. It now scrolls to the top and focuses the heading.
 8. **The copy contradicted the data.** The hero said "Twelve guests", but the cabin catalogue sums to 14 (4×1 + 3×2 + 1×4). Fixed in every place.
-9. **Smaller ones:** `crypto.randomUUID` narrowed `crypto` to `never` in a fallback branch (TypeScript error); we switched to `getRandomValues`. `pino-http` logged full request headers by default; it now logs method, URL and status only.
+9. **Found in my own review pass, after Claude had called it done:**
+   - *The header flickered during the journey.* It hid whenever a single frame scrolled more than 4 px. Lenis eases each frame's delta down, so the header toggled on every deceleration. It now uses distance travelled in one direction: 96 px down hides it, 48 px up shows it.
+   - *"Reserve Zenith" gave a black screen.* A crash in a lazy island (here a stale dev bundle; in production, a chunk that 404s after a redeploy) unmounted the whole React tree. The reservation flow and the 3D scene now have error boundaries with a retry or reload fallback.
+   - *The trajectory looked hand-drawn.* The orbit wasn't concentric with the planet, and the return hooked back into the ground. The path is now computed in polar coordinates around the planet's centre: a gravity turn, an arc at constant altitude, then a shallow re-entry that eases in.
+   - *The 3D Earth and station fell apart in the close-up.* Detail stopped at one noise frequency, and the city-light noise aliased. The shader now adds octaves based on screen pixel size (up to 7 more on zoom, faded below a pixel, so nothing shimmers). It also uses domain-warped continents and finite-difference bump relief. The station was rebuilt with a truss, four textured solar wings (cells drawn into a canvas, nothing downloaded), radiators, a windowed habitation ring and a cupola.
+   - *The descender of the italic "g" was clipped.* The word-reveal mask only extended 0.08em below the baseline. It is now padded past descenders, with negative margins so the layout doesn't move.
+10. **Smaller ones:** `crypto.randomUUID` narrowed `crypto` to `never` in a fallback branch (TypeScript error); we switched to `getRandomValues`. `pino-http` logged full request headers by default; it now logs method, URL and status only.
 
 ## What I wrote or changed by hand
 
