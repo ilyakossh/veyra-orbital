@@ -1,28 +1,18 @@
-import { EASE } from '../design/motion';
 import * as Dialog from '@radix-ui/react-dialog';
-import {
-  depositFor,
-  formatEur,
-  getCabin,
-  getTier,
-  quoteTotalEur,
-  reservationRequestSchema,
-  type ReservationDTO,
-} from '@veyra/shared';
+import { reservationRequestSchema, type ReservationDTO } from '@veyra/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { EASE } from '../design/motion';
 import { ApiError, api } from '../lib/api';
-import { cn } from '../lib/cn';
 import { useReserve } from '../lib/reserve-context';
 import { setScrollLocked } from '../lib/useLenis';
-import { Arrow, Button } from '../ui/Button';
+import { Footer, LoadError, MissionsSkeleton, Progress } from './DialogParts';
 import {
   FIELD_STEP,
   STEPS,
   defaultValues,
-  formatDate,
   newIdempotencyKey,
   stepResolver,
   type FormValues,
@@ -30,8 +20,12 @@ import {
   type StepIndex,
 } from './form';
 import { CabinStep, ConfirmStep, GuestStep, MissionStep } from './steps';
+import { Success } from './Success';
 
-const ease = EASE;
+/**
+ * The reservation sheet: owns the form, the current step and the booking request.
+ * Steps live in ./steps, presentational chrome in ./DialogParts, the confirmation in ./Success.
+ */
 
 export default function ReserveDialog() {
   const { open, setOpen, initialTier } = useReserve();
@@ -161,7 +155,7 @@ export default function ReserveDialog() {
                 initial={{ x: '100%' }}
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
-                transition={{ duration: 0.7, ease }}
+                transition={{ duration: 0.7, ease: EASE }}
                 data-lenis-prevent
               >
                 <header className="flex items-center justify-between border-b hairline px-5 py-4 sm:px-8">
@@ -191,7 +185,7 @@ export default function ReserveDialog() {
                             initial={{ opacity: 0, x: direction * 32 }}
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: direction * -32 }}
-                            transition={{ duration: 0.45, ease }}
+                            transition={{ duration: 0.45, ease: EASE }}
                           >
                             <h2 ref={headingRef} tabIndex={-1} className="display pt-2 text-[2.4rem] outline-none sm:text-[2.8rem]">
                               {STEPS[step].title}
@@ -228,253 +222,5 @@ export default function ReserveDialog() {
         )}
       </AnimatePresence>
     </Dialog.Root>
-  );
-}
-
-function Progress({ step, onJump }: { step: StepIndex; onJump: (i: StepIndex) => void }) {
-  return (
-    <nav aria-label="Reservation progress" className="px-5 pb-2 pt-5 sm:px-8">
-      <ol className="grid grid-cols-4 gap-2">
-        {STEPS.map((s, i) => {
-          const done = i < step;
-          const current = i === step;
-          return (
-            <li key={s.id}>
-              <button
-                type="button"
-                onClick={() => onJump(i as StepIndex)}
-                disabled={!done}
-                aria-current={current ? 'step' : undefined}
-                aria-label={`Step ${i + 1}: ${s.label}${done ? ' (completed, go back)' : ''}`}
-                className="group flex w-full flex-col gap-2 text-left disabled:cursor-default"
-              >
-                <span className="relative h-0.5 overflow-hidden rounded-full bg-line-strong">
-                  <motion.span
-                    className="absolute inset-0 origin-left bg-sun"
-                    initial={false}
-                    animate={{ scaleX: done || current ? 1 : 0, opacity: current ? 1 : done ? 0.55 : 0 }}
-                    transition={{ duration: 0.6, ease }}
-                  />
-                </span>
-                <span
-                  className={cn(
-                    'font-mono text-[10.5px] tracking-[0.14em] transition-colors',
-                    current ? 'text-ivory' : done ? 'text-mist group-hover:text-ivory' : 'text-dim',
-                  )}
-                >
-                  {String(i + 1).padStart(2, '0')} <span className="hidden sm:inline">{s.label.toUpperCase()}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="sr-only" aria-live="polite">
-        Step {step + 1} of 4: {STEPS[step].label}
-      </p>
-    </nav>
-  );
-}
-
-function Footer({
-  step,
-  submitting,
-  banner,
-  onBack,
-  disabled,
-}: {
-  step: StepIndex;
-  submitting: boolean;
-  banner: string | null;
-  onBack: () => void;
-  disabled: boolean;
-}) {
-  const v = useWatch<FormValues>() as FormValues;
-  const total = v.cabin ? quoteTotalEur(v.tier, v.cabin, v.guests) : null;
-  const fromPrice = getTier(v.tier).pricePerGuestEur * (v.guests || 1);
-
-  return (
-    <div className="border-t hairline bg-night/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:px-8">
-      <AnimatePresence>
-        {banner && (
-          <motion.div
-            role="alert"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <p className="mb-3 rounded-xl border border-danger/30 bg-danger/[0.07] px-4 py-3 text-[13px] text-danger">{banner}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="eyebrow !text-[10px]">{total ? 'Total' : 'From'}</p>
-          <p className="truncate text-[15px] tabular-nums text-ivory">
-            {formatEur(total ?? fromPrice)}
-            {total && <span className="ml-2 hidden text-[12px] text-sun min-[420px]:inline">deposit {formatEur(depositFor(total))}</span>}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {step > 0 && (
-            <Button type="button" variant="ghost" onClick={onBack} disabled={submitting}>
-              Back
-            </Button>
-          )}
-          <Button type="submit" loading={submitting} disabled={disabled}>
-            {step < 3 ? (
-              <>
-                Continue <Arrow />
-              </>
-            ) : submitting ? (
-              'Securing your seat…'
-            ) : (
-              'Hold my seat'
-            )}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MissionsSkeleton() {
-  return (
-    <div className="grid gap-2.5" role="status" aria-label="Loading mission dates">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="h-[74px] animate-pulse rounded-2xl border hairline bg-ivory/[0.03]" style={{ animationDelay: `${i * 80}ms` }} />
-      ))}
-    </div>
-  );
-}
-
-function LoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-start gap-4 rounded-2xl border border-danger/30 bg-danger/[0.05] p-6">
-      <p className="text-[15px] text-ivory">We couldn’t load the launch manifest.</p>
-      <p className="text-[13px] text-mist">Mission control may be unreachable. Your details are safe — nothing has been submitted.</p>
-      <Button type="button" variant="ghost" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
-  );
-}
-
-function Success({
-  reservation,
-  headingRef,
-  onDone,
-}: {
-  reservation: ReservationDTO;
-  headingRef: React.RefObject<HTMLHeadingElement>;
-  onDone: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  const cabin = getCabin(reservation.cabin);
-  const tier = getTier(reservation.tier);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(reservation.reference);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* clipboard blocked — the reference is still selectable */
-    }
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.6 }}
-      className="flex flex-1 flex-col overflow-y-auto px-5 py-10 sm:px-8"
-    >
-      <div className="relative mx-auto mb-10 size-40">
-        <svg viewBox="0 0 160 160" className="absolute inset-0" aria-hidden>
-          <motion.circle
-            cx="80"
-            cy="80"
-            r="44"
-            fill="none"
-            stroke="#ece6da"
-            strokeWidth="1.25"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.2, ease }}
-          />
-          <motion.ellipse
-            cx="80"
-            cy="80"
-            rx="74"
-            ry="24"
-            fill="none"
-            stroke="#e4b97f"
-            strokeWidth="1"
-            transform="rotate(-22 80 80)"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 1.6, ease, delay: 0.3 }}
-          />
-          <motion.path
-            d="M64 81l11 11 22-24"
-            fill="none"
-            stroke="#e4b97f"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 0.6, ease, delay: 0.9 }}
-          />
-        </svg>
-      </div>
-
-      <p className="eyebrow text-center !text-sun">Seat held</p>
-      <h2 ref={headingRef} tabIndex={-1} className="display mt-3 text-center text-[2.6rem] outline-none sm:text-[3.2rem]">
-        See you in orbit, {reservation.firstName}.
-      </h2>
-      <p className="mx-auto mt-4 max-w-sm text-center text-[15px] leading-relaxed text-mist">
-        Your {cabin.name} cabin on {reservation.missionCode} is held for 14 days. Our guest team will contact you at{' '}
-        <span className="text-ivory">{reservation.email}</span> to arrange your medical.
-      </p>
-
-      <button
-        type="button"
-        onClick={copy}
-        className="group mx-auto mt-8 flex items-center gap-3 rounded-2xl border border-line-strong px-5 py-3 transition-colors hover:border-sun/60"
-        aria-label={`Reservation reference ${reservation.reference}. Copy to clipboard`}
-      >
-        <span className="font-mono text-xl tracking-[0.12em] text-ivory">{reservation.reference}</span>
-        <span className="font-mono text-[11px] text-dim group-hover:text-sun">{copied ? 'Copied' : 'Copy'}</span>
-      </button>
-
-      <dl className="mx-auto mt-10 grid w-full max-w-sm grid-cols-2 gap-x-6 gap-y-4 font-mono text-[12px]">
-        <div>
-          <dt className="eyebrow">Launch</dt>
-          <dd className="mt-1 text-ivory">{formatDate(reservation.launchDate)}</dd>
-        </div>
-        <div>
-          <dt className="eyebrow">Tier</dt>
-          <dd className="mt-1 text-ivory">
-            {tier.name} × {reservation.guests}
-          </dd>
-        </div>
-        <div>
-          <dt className="eyebrow">Total</dt>
-          <dd className="mt-1 text-ivory">{formatEur(reservation.totalEur)}</dd>
-        </div>
-        <div>
-          <dt className="eyebrow">Deposit</dt>
-          <dd className="mt-1 text-sun">{formatEur(reservation.depositEur)}</dd>
-        </div>
-      </dl>
-
-      <div className="mt-auto flex justify-center pt-12">
-        <Button onClick={onDone} variant="ghost">
-          Back to the site
-        </Button>
-      </div>
-    </motion.div>
   );
 }

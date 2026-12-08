@@ -274,11 +274,11 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
           <radialGradient id="j-earth" cx="50%" cy="0%" r="100%">
             <stop offset="0%" stopColor="#0f1f3a" />
             <stop offset="12%" stopColor="#08101e" />
-            <stop offset="40%" stopColor="#05060a" />
+            <stop offset="40%" style={{ stopColor: 'var(--color-void)' }} />
           </radialGradient>
           <linearGradient id="j-path" x1="0" x2="1">
-            <stop offset="0%" stopColor="#f3d7ac" />
-            <stop offset="55%" stopColor="#ece6da" />
+            <stop offset="0%" style={{ stopColor: 'var(--color-sun-soft)' }} />
+            <stop offset="55%" style={{ stopColor: 'var(--color-ivory)' }} />
             <stop offset="100%" stopColor="#ff9f6b" />
           </linearGradient>
           <filter id="j-blur" x="-50%" y="-50%" width="200%" height="200%">
@@ -287,23 +287,23 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
         </defs>
 
         {/* Orbit altitude guide */}
-        <circle cx={CX} cy={CY} r={R_STATION} fill="none" stroke="rgb(236 230 218 / 0.12)" strokeDasharray="2 7" />
+        <circle cx={CX} cy={CY} r={R_STATION} fill="none" className="stroke-ivory/12" strokeDasharray="2 7" />
         <text
           x={ORBIT_LABEL.x}
           y={ORBIT_LABEL.y}
           transform={`rotate(${(-0.3 * 180) / Math.PI} ${ORBIT_LABEL.x} ${ORBIT_LABEL.y})`}
-          className="fill-[rgb(236_230_218/0.35)] font-mono text-[13px] tracking-[0.2em]"
+          className="fill-ivory/35 font-mono text-[13px] tracking-[0.2em]"
         >
           408 KM
         </text>
 
         {/* Earth */}
         <circle cx={CX} cy={CY} r={R_EARTH} fill="url(#j-earth)" />
-        <circle cx={CX} cy={CY} r={R_EARTH} fill="none" stroke="#7fb2ff" strokeOpacity="0.55" strokeWidth="1.5" />
-        <circle cx={CX} cy={CY} r={R_EARTH + 10} fill="none" stroke="#7fb2ff" strokeOpacity="0.18" strokeWidth="14" filter="url(#j-blur)" />
+        <circle cx={CX} cy={CY} r={R_EARTH} fill="none" className="stroke-atmo" strokeOpacity="0.55" strokeWidth="1.5" />
+        <circle cx={CX} cy={CY} r={R_EARTH + 10} fill="none" className="stroke-atmo" strokeOpacity="0.18" strokeWidth="14" filter="url(#j-blur)" />
 
         {/* Ground track: full path, faint */}
-        <path d={TRAJECTORY} fill="none" stroke="rgb(236 230 218 / 0.12)" strokeWidth="1.25" strokeDasharray="3 6" />
+        <path d={TRAJECTORY} fill="none" className="stroke-ivory/12" strokeWidth="1.25" strokeDasharray="3 6" />
         {/* Flown path, drawn by scroll */}
         <path
           ref={pathRef}
@@ -319,11 +319,11 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
 
         {/* Station */}
         <motion.g style={{ opacity: stationOpacity }} transform={`translate(${STATION_PT.x} ${STATION_PT.y})`}>
-          <circle r="22" fill="none" stroke="rgb(236 230 218 / 0.5)" />
-          <rect x="-34" y="-3" width="20" height="6" fill="rgb(228 185 127 / 0.65)" />
-          <rect x="14" y="-3" width="20" height="6" fill="rgb(228 185 127 / 0.65)" />
-          <circle r="4" fill="#ece6da" />
-          <text y="-34" textAnchor="middle" className="fill-[rgb(236_230_218/0.6)] font-mono text-[12px] tracking-[0.2em]">
+          <circle r="22" fill="none" className="stroke-ivory/50" />
+          <rect x="-34" y="-3" width="20" height="6" className="fill-sun/65" />
+          <rect x="14" y="-3" width="20" height="6" className="fill-sun/65" />
+          <circle r="4" className="fill-ivory" />
+          <text y="-34" textAnchor="middle" className="fill-ivory/60 font-mono text-[12px] tracking-[0.2em]">
             VEYRA
           </text>
         </motion.g>
@@ -331,7 +331,7 @@ function TrajectoryVisual({ progress }: { progress: MotionValue<number> }) {
         {/* Craft, with a plasma halo during re-entry */}
         <g ref={craftRef} transform={`translate(${SAMPLES[0]!.x} ${SAMPLES[0]!.y})`}>
           <motion.circle style={{ opacity: glow }} r="16" fill="#ff9f6b" filter="url(#j-blur)" opacity="0" />
-          <circle r="14" fill="rgb(243 215 172 / 0.18)" />
+          <circle r="14" className="fill-sun-soft/18" />
           <circle r="4.5" fill="#fff" />
         </g>
       </svg>
