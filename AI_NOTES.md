@@ -5,7 +5,7 @@
 >
 > **By the numbers:** 4 driving prompts · 2 full manual review passes · 12 issues found by me that tests didn't catch · 44 automated tests (10 schema, 14 API against real Postgres, 4 component, 16 Playwright E2E on desktop and mobile) · 3 project skills + a typecheck hook.
 >
-> **Check it yourself:** [live site](https://veyra-orbital-production-304eda30.up.railway.app) · [design system](https://veyra-orbital-production-304eda30.up.railway.app/styleguide) · [CLAUDE.md](CLAUDE.md) · [skills](.claude/skills)
+> **Check it yourself:** [live site](https://veyra-orbital-production-304eda30.up.railway.app) · [video walkthrough](https://www.youtube.com/watch?v=DICvmjkqkZM) · [design system](https://veyra-orbital-production-304eda30.up.railway.app/styleguide) · [CLAUDE.md](CLAUDE.md) · [skills](.claude/skills)
 
 ## How Claude was used
 
