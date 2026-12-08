@@ -1,5 +1,7 @@
 # Veyra Orbital
 
+[![CI](https://github.com/ilyakossh/veyra-orbital/actions/workflows/ci.yml/badge.svg)](https://github.com/ilyakossh/veyra-orbital/actions/workflows/ci.yml)
+
 Launch website and reservation flow for **Veyra Orbital**, a fictional company selling week-long stays on a private station in low Earth orbit, with first flights in 2031. Built as the NexaPay Full-Stack test task.
 
 **Live:** https://veyra-orbital-production-304eda30.up.railway.app · **Design system:** [/styleguide](https://veyra-orbital-production-304eda30.up.railway.app/styleguide)

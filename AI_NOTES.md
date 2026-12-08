@@ -1,5 +1,12 @@
 # AI notes
 
+> **In short:** Claude Code wrote most of the code; I set the direction, the rules and the quality bar, and reviewed the running site myself.
+> The loop that made it work: rules in `CLAUDE.md` → Claude builds and checks in a real browser → I review it by hand → every class of bug I find becomes a rule, a test or a skill, so it doesn't come back.
+>
+> **By the numbers:** 4 driving prompts · 2 full manual review passes · 12 issues found by me that tests didn't catch · 44 automated tests (10 schema, 14 API against real Postgres, 4 component, 16 Playwright E2E on desktop and mobile) · 3 project skills + a typecheck hook.
+>
+> **Check it yourself:** [live site](https://veyra-orbital-production-304eda30.up.railway.app) · [design system](https://veyra-orbital-production-304eda30.up.railway.app/styleguide) · [CLAUDE.md](CLAUDE.md) · [skills](.claude/skills)
+
 ## How Claude was used
 
 I used Claude Code (desktop app, Claude Opus) as the main tool, from reading the brief to the final checks.
@@ -22,6 +29,21 @@ I set up a `CLAUDE.md` so every session followed the same rules (money, idempote
 | `skills/new-section` | How a section is built here: tokens only, `EASE`/`DURATION` from `design/motion.ts`, a11y semantics, lazy loading of anything heavy, reusing `RevealWords`. |
 | `skills/booking-api` | The invariants (integer money, `FOR UPDATE`, idempotency, partial unique index, no PII in logs) and the order of work for schema changes. |
 | `settings.json` → `Stop` hook | Runs `npm run typecheck`; the session can't end on a type error. |
+
+### The workflow
+
+```text
+  CLAUDE.md rules ──▶ Claude builds ──▶ Claude verifies          ──▶ I review by hand    ──▶ fix the root cause
+  (money, motion,                       (tests, build, browser       (desktop + 375 px,       │
+   tokens, lazy 3D)                      at 375/1440, console)        scroll, click, book)    │
+        ▲                                                                                     │
+        └──────────── each new class of bug becomes a rule, a test or a skill ◀───────────────┘
+```
+
+Three habits made the difference:
+- **Rules before code.** `CLAUDE.md` was written before the first component, so money, idempotency, reduced motion and lazy loading were never up for debate in later sessions.
+- **"Done" means seen in a browser.** Claude had to open the site at 375 and 1440 px and read the console before reporting a UI task finished. Tests alone missed every visual bug in the list below.
+- **Fix the cause, then make it stick.** The header flicker became a hysteresis rule; clipped glyphs became a checklist item in `visual-qa`; the black screen became error boundaries around every lazy island.
 
 ## Key prompts
 
@@ -209,6 +231,10 @@ Then verify like a reviewer:
    - *"Cabin" was unexplained, and the copy said "suites" in one place and "cabins" in another.* Every step now has a one-line intro, and the copy uses "cabin" everywhere.
    - *Bundle check:* the phone metadata landed in the main chunk at first (+37 KB gzip). Marking `@veyra/shared` as `sideEffects: false` moved it, and zod, into the lazy reservation chunk. The main chunk went from 106 KB to 93 KB gzip.
 11. **Smaller ones:** `crypto.randomUUID` narrowed `crypto` to `never` in a fallback branch (TypeScript error); we switched to `getRandomValues`. `pino-http` logged full request headers by default; it now logs method, URL and status only.
+12. **Deploy:** Railway's Postgres is reached over the private network, which has no TLS, while our client turns TLS on for every non-local host. The fix was configuration, not code: the connection string carries `sslmode=disable`, which the client already respected. It's documented in the README.
+13. **Final review, before submitting:**
+    - *Claude broke its own rule.* `CLAUDE.md` says "tokens, not raw hex, in components", yet the journey SVG and the success animation had hard-coded `#ece6da`, `#e4b97f`, `#7fb2ff` and their `rgb(… / alpha)` variants. They now use the tokens (`stroke-atmo`, `fill-ivory/35`, `var(--color-sun-soft)`…). The computed colours are identical, which I checked in the browser. Illustration-only colours (planet gradients, three.js materials) stay literal on purpose.
+    - *`ReserveDialog.tsx` had grown to 480 lines.* It mixed the booking logic with five presentational components. It is now 226 lines of flow (form, steps, mutation, error routing), with the chrome in `DialogParts.tsx` and the confirmation screen in `Success.tsx`. All 44 tests pass unchanged.
 
 ## What I wrote or changed by hand
 
